@@ -1,0 +1,41 @@
+# --- Never commit: original game data and binaries (regenerate from the game files instead) ---
+*.rwd
+*.rmp
+*.bik
+*.nif
+*.kf
+*.kfm
+*.dds
+*.tga
+*.cur
+*.vso
+*.pdb
+*.exe
+*.dll
+*.dmp
+
+# --- Never commit: anything that can carry keys, tokens or personal data ---
+sn.txt
+user.txt
+Logs/
+.env
+.env.*
+*.pem
+*.key
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Never commit: bulk working data produced by the pipeline (lives outside the repo) ---
+unpack/
+_rea/
+work/
+node_modules/
+
+# --- Tooling caches ---
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+*.log
+*.tmp
