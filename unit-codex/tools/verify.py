@@ -6,6 +6,7 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -17,8 +18,8 @@ sys.path.insert(0, str(TOOLS))
 from PIL import Image  # noqa: E402
 
 from codex_data import (  # noqa: E402
-    METRICS, PRIMARY, VERSION, Codex, Sources, confined, field_at, items, metric_fields,
-    node_at, number, raw, read_json, source_file, text_value,
+    COUNTRIES, METRICS, PRIMARY, VERSION, Codex, Sources, confined, field_at, group_members, items,
+    member_fields, metric_fields, node_at, number, raw, read_json, source_file, text_value,
 )
 
 SAMPLE_SEED = 20261201
@@ -35,6 +36,11 @@ class PageScan(HTMLParser):
         self.references = []
         self.ids = Counter()
         self.cards = []
+        self.card_prices = {}
+        self.card_representatives = {}
+        self.members = {}
+        self.squads = {}
+        self.recruiters = set()
         self.picks = []
         self.selectors = Counter()
         self.metrics = defaultdict(dict)
@@ -60,6 +66,16 @@ class PageScan(HTMLParser):
             self.ids[attributes["id"]] += 1
         if "data-card" in attributes:
             self.cards.append(attributes["data-card"])
+            self.card_prices[attributes["data-card"]] = attributes.get("data-card-price")
+        if "data-card-representative" in attributes:
+            self.card_representatives[self.cards[-1]] = attributes["href"]
+        for attribute, records in (("data-member", self.members), ("data-squad", self.squads)):
+            if attribute in attributes:
+                key = (attributes["data-basis"], attributes[attribute])
+                need(key not in records, f"Duplicate relation {key}")
+                records[key] = int(attributes["data-count"])
+        if "data-recruiter" in attributes:
+            self.recruiters.add((attributes["data-recruiter"], attributes["data-origin"]))
         if "data-pick" in attributes:
             self.picks.append(attributes["data-pick"])
         self.selectors.update(key for key in attributes if key.startswith("data-"))
@@ -149,6 +165,7 @@ def check_pages(actual, manifest, browser):
         if path == "index.html":
             for selector in ("filters", "search", "nation", "category", "sort", "catalog-grid", "results-heading"):
                 need(parser.ids[selector] == 1, f"Missing or duplicate #{selector} on {path}")
+            need(parser.selectors["data-view"] == 5, "Missing catalog view controls")
         elif path == "compare.html":
             need(parser.selectors["data-compare-content"] == parser.selectors["data-compare-status"] == 1,
                  f"Incomplete comparison template on {path}")
@@ -189,7 +206,8 @@ def check_inventory(codex, manifest, browser, scans):
     for entry in codex.entries:
         for record in codex.variants.get(entry.id, [entry]):
             expected[record.href] = (record, record is entry)
-    primary = dict(expected)
+    catalog_records = dict(expected)
+    catalog_records.update((record.href, (record, True)) for record in codex.references["regiment"])
     for group in codex.references.values():
         for record in group:
             expected[record.href] = (record, True)
@@ -197,23 +215,32 @@ def check_inventory(codex, manifest, browser, scans):
     need(set(expected) == set(declared) and len(declared) == len(manifest["records"]), "Record coverage differs from upstream index")
     need(browser["version"] == VERSION == manifest["version"], "Version differs between browser data and manifest")
     cards = scans["index.html"].cards
-    need(cards == [rec.id for rec in codex.entries], "The pre-rendered home listing differs from the primary records")
-    need(set(browser["records"]) == {record.id for record, _ in primary.values()}, "Comparison IDs do not match the primary records and variants")
+    need(cards == [rec.id for rec in (*codex.home_regiments(), *codex.entries)], "The pre-rendered listing differs from the squad-first catalog")
+    need(set(browser["records"]) == {record.id for record, _ in catalog_records.values()}, "Wrong comparison records")
     need(manifest["excluded_primary"] == dict(codex.exclusions), "Portrait/VFX exclusions differ from upstream index")
     for href, (record, is_primary) in expected.items():
         covered = declared[href]
         expected_row = (record.id, record.kind, record.country, record.source, is_primary)
         need(tuple(covered[key] for key in ("id", "kind", "country", "source", "primary")) == expected_row,
              f"Incorrect metadata for {record.id} at {record.source}")
-        if record.kind not in PRIMARY:
+        if href not in catalog_records:
             continue
         exported = browser["records"][record.id]
         need(exported["href"] == record.href and exported["source"] == record.source and exported["id"] == record.id,
              f"Incorrect browser metadata for {record.id}")
         need(exported["name"] == {key: record.name[key] for key in ("zh", "en", "literal")},
              f"Incorrect browser localization for {record.id}")
+        display = {key: record.variant_name[key] for key in ("zh", "en", "literal")} if record.variant_name else None
+        need(exported.get("displayName") == display, f"Incorrect browser variant name for {record.id}")
         need(record.id in scans[record.page].picks, f"Cannot add {record.id} to comparison from its entry page")
         metric_values = metric_fields(record.tree)
+        price_kind, price_label, price_field, reason = codex.price(record)
+        metric_values["money"] = price_field
+        if is_primary:
+            shown = raw(price_field) if number(price_field) is not None else ""
+            need(scans["index.html"].card_prices[record.id] == shown, f"Wrong card price for {record.id}")
+        need((exported["priceKind"], exported["priceLabel"], exported["priceReason"]) == (price_kind, price_label, reason),
+             f"Wrong comparison price category for {record.id}")
         numbers = {key: {"value": number(field), "raw": raw(field), "from": field["from"]}
                    for key, field in metric_values.items() if number(field) is not None}
         need(exported["stats"] == numbers, f"Comparison data differs from the effective tree for {record.id}")
@@ -221,6 +248,26 @@ def check_inventory(codex, manifest, browser, scans):
                             if (key == "experience") == (record.kind == "general")}
         need(scans[record.page].metrics[record.id] == expected_metrics,
              f"Static attribute table differs from the effective tree for {record.id}")
+        if record.kind in {"unit", "building", "regiment"}:
+            key = record.id.casefold()
+            scan = scans[record.page]
+            need(scan.recruiters == {(actor.id, field["from"]) for actor, field in codex.recruiters.get(key, ())},
+                 f"Incorrect recruitment links for {record.id}")
+            if record.kind == "regiment":
+                declared_slots = codex.slot_conflicts.get(record.id, {}).get("fields", ())
+                expected_members = {(basis, member): len(fields) for basis, group in
+                                    (("effective", member_fields(record.tree)), ("declared", declared_slots))
+                                    for member, fields in group_members(group)}
+                need(scan.members == expected_members, f"Incorrect member counts for {record.id}")
+            else:
+                expected_squads = {(basis, squad.id): len(fields) for basis, index in
+                                   (("effective", codex.regiments), ("declared", codex.declared_regiments))
+                                   for squad, fields in index.get(key, ())}
+                need(scan.squads == expected_squads, f"Incorrect squad backlinks for {record.id}")
+                for squad, _ in codex.regiments.get(key, ()):
+                    if squad.id.casefold() == f"regiment_{key}" and codex.recruiters.get(squad.id.casefold()):
+                        need(scans["index.html"].card_representatives.get(record.id) == f"{squad.page}#slots",
+                             f"Card should prefer the directly recruited matching squad for {record.id}")
 
 
 def check_assets(actual, assets_linked, manifest, sources):
@@ -353,7 +400,101 @@ def sample_report(codex, original, patch):
                 bilingual_count += 1
         output.append("")
     output[6:6] = [f"通过 {len(samples)} 条记录、{assignment_count} 处有效值和 {bilingual_count} 处本地化赋值核对。", ""]
-    return "\n".join(output), {"records": len(samples), "effective_values": assignment_count, "localized_values": bilingual_count}
+    return "\n".join([*output, *recruitment_report(codex, original, patch)]), {
+        "records": len(samples), "effective_values": assignment_count, "localized_values": bilingual_count,
+    }
+
+
+def recruitment_report(codex, original, patch):
+    lines = ["", "## 五国招募与槽位专项核对", "",
+             "核对五国普通步兵团、美军两栖变体、真实零价编制、独立招募例外，以及苏军同名模板。",
+             "逐条对照原文的价格行、成员行和招募项，并检查各成员页的反链。", ""]
+
+    def squad(identifier, expected_members, expected_price, expected_recruiter):
+        record = codex.lookup(identifier, "regiment")[0]
+        counts = Counter()
+        for member, fields in group_members(member_fields(record.tree)):
+            for field in fields:
+                _, value = exact_field(original, "element_ids", field)
+                counts[value.casefold()] += 1
+            need(any(r.id == record.id and len(refs) == len(fields) for r, refs in codex.regiments[member.casefold()]),
+                 f"Missing effective backlink for {member} → {identifier}")
+        need(counts == expected_members, f"Unexpected original composition for {identifier}: {counts}")
+        _, value = exact_field(original, "money", codex.price(record)[2])
+        need(value == expected_price, f"Unexpected original squad price for {identifier}")
+        routes = codex.recruiters[identifier]
+        for _, field in routes:
+            _, target = exact_field(original, "actor_ids", field)
+            need(target.casefold() == identifier, f"Wrong raw recruitment ID at {field['from']}")
+        need(any(actor.id == expected_recruiter and actor.kind == "building" for actor, _ in routes),
+             f"Missing named recruiting building {expected_recruiter} for {identifier}")
+        members = "、".join(f"`{member}` ×{count}" for member, count in counts.items())
+        route_sites = "、".join(f"`{actor.id}`（`{field['from']}`）" for actor, field in routes)
+        lines.append(f"- `{identifier}` 整队 {value} 资金（`{codex.price(record)[2]['from']}`），{members}。招募来源 {route_sites}。")
+
+    for country in COUNTRIES:
+        tag = country.lower()
+        infantry = f"{tag}_infantry"
+        squad(f"regiment_{infantry}", {infantry: 4, f"{infantry}_mg": 1, f"{infantry}_co": 1}, "50", f"{tag}_hq_infantry")
+    home = confined(SITE, "index.html").read_text(encoding="utf-8")
+    for country in COUNTRIES:
+        unit_id = f"{country.lower()}_infantry"
+        regular, amphibious = [codex.lookup(f"regiment_{unit_id}{suffix}", "regiment")[0] for suffix in ("", "_amphib")]
+        editor = amphibious.variant_name
+        need(not regular.variant_name and editor.get("zh", "").endswith("两栖"), f"Missing named amphibious variant for {country}")
+        key, reference = original.assignment(editor["field"])
+        loc_key, localized = patch.assignment(editor["zh_from"])
+        need(key.casefold() == "editor_name" and reference == '"#' + loc_key + '"' and localized == '"' + editor["zh"] + '"',
+             f"Wrong amphibious variant localization for {country}")
+        card = home.split(f'data-card="{amphibious.id}"', 1)[1].split('</li>', 1)[0]
+        unit_card = home.split(f'data-card="{unit_id}_amphib"', 1)[1].split('</li>', 1)[0]
+        unit = codex.lookup(f"{unit_id}_amphib", "unit")[0]
+        detail = confined(SITE, unit.page).read_text(encoding="utf-8")
+        affiliation = detail.split(f'data-squad="{amphibious.id}"', 1)[1].split('</li>', 1)[0]
+        name = escape(editor["zh"], quote=True)
+        need(f'<h3>{name}' in card and name in unit_card and name in affiliation,
+             f"Variant name not visible throughout the catalog for {country}")
+        lines.append(f"- `{amphibious.id}` 显示「{editor['zh']}」。编辑器名称引用 `{editor['field']}`，译文 `{editor['zh_from']}`。")
+    squad("regiment_usa_infantry_amphib", {"usa_infantry": 3, "usa_infantry_amphib": 1, "usa_infantry_mg": 1,
+                                          "usa_infantry_co": 1}, "50", "usa_hq_infantry")
+    squad("regiment_usa_hq_infantry", {"usa_truck_infantry": 1}, "0", "usa_corps")
+
+    normal = {"rus_paratrooper": 5, "rus_paratrooper_co": 1}
+    declared = {"rus_paratrooper": 3, "rus_paratrooper_mortar": 1, "rus_paratrooper_mg": 1, "rus_paratrooper_co": 1}
+    for identifier, money in (("regiment_rus_paratrooper_heavy", "200"), ("regiment_rus_paratrooper_heavy_ground", "100")):
+        squad(identifier, normal, money, "rus_hq_airborne")
+        conflict = codex.slot_conflicts[identifier]
+        for site in (conflict["kept"], conflict["declared"]):
+            need(f"[template {conflict['name'].casefold()} " in original.line(site).casefold(), f"Wrong duplicate template at {site}")
+        counts = Counter()
+        for member, fields in group_members(conflict["fields"]):
+            for field in fields:
+                _, value = exact_field(original, "element_ids", field)
+                counts[value.casefold()] += 1
+            need(any(r.id == identifier for r, _ in codex.declared_regiments[member.casefold()]),
+                 f"Missing declared backlink from {member} to {identifier}")
+        need(counts == declared, f"Wrong duplicate-template composition for {identifier}")
+        lines.append(f"  - 同名模板原文 `{conflict['declared']}` 为普通伞兵 ×3、迫击炮伞兵 ×1、机枪伞兵 ×1、指挥官 ×1。"
+                     f"解包选用 `{conflict['kept']}`，实机成员待确认。")
+
+    for identifier, kind, original_cost, visible in (("usa_infantry", "unit", "0", False),
+                                                    ("usa_battleship", "unit", "500", False),
+                                                    ("usa_truck_supply", "unit", "25", True),
+                                                    ("usa_truck_corps_amphibious", "unit", "400", True),
+                                                    ("regiment_rus_infantry_tutorial", "regiment", "50", False)):
+        record = codex.lookup(identifier, kind)[0]
+        cost = metric_fields(record.tree)["money"]
+        _, value = exact_field(original, "money", cost)
+        need(value == original_cost and (number(codex.price(record)[2]) is not None) == visible,
+             f"Raw money and player price incorrectly conflated for {identifier}")
+        routes = codex.recruiters.get(identifier, ())
+        for _, field in routes:
+            _, recruited = exact_field(original, "actor_ids", field)
+            need(recruited.casefold() == identifier, f"Invalid independent recruitment source for {identifier}")
+        evidence = "、".join(f"`{actor.id}`（`{field['from']}`）" for actor, field in routes)
+        outcome = f"独立招募价 {value}，来源 {evidence}" if visible else "玩家价格为 —，未找到直接招募记录"
+        lines.append(f"- `{identifier}` 底层 `Cost.money` 为 {value}（`{cost['from']}`）。{outcome}。")
+    return [*lines, ""]
 
 
 def verify(unpack, patch, write_samples):
@@ -393,10 +534,16 @@ def verify(unpack, patch, write_samples):
     asset_counts = check_assets(actual, assets_linked, manifest, sources)
     primary = Counter(record.kind for record in codex.entries)
     reference = Counter({kind: len(group) for kind, group in codex.references.items()})
+    squad_contexts = Counter(codex.regiment_context(record)[0] for record in codex.references["regiment"])
+    supported_prices = Counter(record.kind for record in (*codex.entries, *codex.references["regiment"])
+                               if number(codex.price(record)[2]) is not None)
     print(json.dumps({
         "html_pages": len(scans), "primary_pages": sum(primary.values()), "primary": primary,
         "faction_instances": sum(map(len, codex.variants.values())), "references": reference,
         "reference_records": sum(reference.values()), "exclusions": dict(codex.exclusions),
+        "catalog_cards": len(scans["index.html"].cards), "compare_records": len(browser["records"]),
+        "player_prices": supported_prices, "squad_recruitment": squad_contexts,
+        "slot_conflict_records": len(codex.slot_conflicts),
         "localized_samples": sample_counts, "link_checks": link_count, "broken_links": 0,
         "assets": asset_counts, "asset_files": sum(asset_counts.values()),
         "asset_bytes": sum(sizes[path] for path in assets_linked), "site_files": len(sizes),

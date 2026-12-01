@@ -12,6 +12,7 @@ VERSION = "1.0.5.0"
 COUNTRIES = ("USA", "GBR", "GER", "JPN", "RUS")
 PRIMARY = {"unit": "单位", "building": "建筑", "general": "将军"}
 CATEGORIES = {
+    "regiment": "小队与编制",
     "infantry": "步兵", "armor": "装甲", "vehicle": "车辆", "air": "飞机",
     "sea": "舰船", "other": "其他单位", "building": "建筑", "general": "将军",
 }
@@ -143,6 +144,23 @@ def metric_fields(tree):
     return {key: field_at(tree, path) for key, _, _, path in METRICS}
 
 
+def member_fields(tree):
+    return [field_at(slot, "element_ids") for slot in items(tree, "organizationcomponent", "slot")]
+
+
+def group_members(fields):
+    groups = {}
+    for field in fields:
+        members = ids(field)
+        if not members:
+            continue
+        if len(members) != 1:
+            raise ValueError(f"Expected a single member ID at {field['from']}")
+        identifier = members[0]
+        groups.setdefault(identifier.casefold(), (identifier, []))[1].append(field)
+    return groups.values()
+
+
 @dataclass
 class Record:
     index: dict
@@ -156,6 +174,7 @@ class Record:
     description: dict = dataclass_field(default_factory=dict)
     icon: dict = dataclass_field(default_factory=dict)
     media_refs: dict = dataclass_field(default_factory=dict)
+    variant_name: dict = dataclass_field(default_factory=dict)
 
     @property
     def id(self):
@@ -168,6 +187,10 @@ class Record:
     @property
     def href(self):
         return self.page + (f"#{self.anchor}" if self.anchor else "")
+
+    @property
+    def display_name(self):
+        return self.variant_name or self.name
 
 
 def entry_type(row):
@@ -271,11 +294,15 @@ class Codex:
         self.variants = {}
         self.related = defaultdict(dict)
         self.regiments = defaultdict(list)
+        self.declared_regiments = defaultdict(list)
+        self.slot_conflicts = {}
+        self.recruiters = defaultdict(list)
         self.research = defaultdict(list)
         self.by_kind = defaultdict(lambda: defaultdict(list))
         self.exclusions = Counter()
         self.load_records()
         self.index_relations()
+        self.index_regiment_names()
 
     def load_records(self):
         sources = self.sources
@@ -359,14 +386,91 @@ class Codex:
             for record in group:
                 self.by_kind[record.kind][record.id.casefold()].append(record)
         for regiment in self.references["regiment"]:
-            for slot in items(regiment.tree, "organizationcomponent", "slot"):
-                reference = field_at(slot, "element_ids")
-                for entry_id in ids(reference):
-                    self.regiments[entry_id.casefold()].append((regiment, reference))
+            for identifier, fields in group_members(member_fields(regiment.tree)):
+                self.regiments[identifier.casefold()].append((regiment, fields))
+            if conflict := self.slot_conflict(regiment):
+                self.slot_conflicts[regiment.id] = conflict
+                for identifier, fields in group_members(conflict["fields"]):
+                    self.declared_regiments[identifier.casefold()].append((regiment, fields))
         for record in (*self.entries, *self.references["regiment"]):
+            for option in items(record.tree, "recruitcomponent", "recruitactor"):
+                field = field_at(option, "actor_ids")
+                for identifier in ids(field):
+                    self.recruiters[identifier.casefold()].append((record, field))
             for research_item in items(record.tree, "researchcomponent", "researchitem"):
                 for property_id in ids(field_at(research_item, "property_ids")):
                     self.research[property_id.casefold()].append((record, research_item))
+
+    def slot_conflict(self, regiment):
+        index = regiment.index
+        base = index["base"].casefold()
+        file = index["file"]
+        kept = self.sources.templates[base]
+        local = [node for node in self.sources.catalog[file]["top_level"]
+                 if node["is_template"] and node["name"].casefold() == base and
+                 (file, node["line"]) != (kept["file"], kept["line"])]
+        if not local:
+            return None
+        doc = read_json(self.sources.parsed, str(PurePosixPath("tgi", file).with_suffix(".json")))
+        declaration = next(node for node in doc["nodes"] if node["line"] == local[0]["line"])
+        fields = [{**field, "from": f'{file}:{field["line"]}'}
+                  for component in declaration.get("children", ()) if component["name"].casefold() == "organizationcomponent"
+                  for slot in component.get("children", ()) if slot["name"].casefold() == "slot"
+                  for field in slot.get("fields", ()) if field["key"].casefold() == "element_ids"]
+        if not fields:
+            return None
+        names = [self.sources.labeled({**field, "from": f'{file}:{field["line"]}'})
+                 for field in declaration.get("fields", ()) if field["key"].casefold() in {"name", "editor_name"}]
+        return {"name": declaration["name"], "kept": f'{kept["file"]}:{kept["line"]}',
+                "declared": f'{file}:{declaration["line"]}', "fields": fields, "names": names}
+
+    def price(self, record):
+        """Expose money as a player price only when its context establishes one."""
+        field = metric_fields(record.tree)["money"]
+        if record.kind == "building":
+            return "construction", "建筑造价", field, "源树未提供造价数值"
+        if record.kind == "general":
+            return "", "", {}, ""
+        routes = self.recruiters.get(record.id.casefold(), ())
+        kind, label = ("squad", "整队招募价") if record.kind == "regiment" else ("unit", "独立招募价")
+        if routes:
+            return kind, label, field, "有招募记录，源树未提供价格数值"
+        if record.kind == "unit" and (self.regiments.get(record.id.casefold()) or self.declared_regiments.get(record.id.casefold())):
+            return kind, label, {}, "未找到独立招募记录，可查所属编制"
+        return kind, label, {}, "未找到直接招募记录"
+
+    def regiment_context(self, record):
+        routes = self.recruiters.get(record.id.casefold(), ())
+        if routes:
+            label = "有建筑招募记录" if any(actor.kind == "building" for actor, _ in routes) else "有单位招募记录"
+            return label, {}
+        editor = self.sources.labeled(field_at(record.tree, "editor_name"))
+        english = editor["en"].casefold()
+        if "tutorial" in english:
+            return "教程变体", editor
+        if "unpacked" in english:
+            return "展开变体", editor
+        return "招募途径未确认", {}
+
+    def index_regiment_names(self):
+        squads = self.references["regiment"]
+        names = Counter((record.country, record.name["zh"]) for record in squads)
+        for record in squads:
+            original = record.name["zh"]
+            if not original or names[record.country, original] < 2:
+                continue
+            editor = self.sources.labeled(field_at(record.tree, "editor_name"))
+            country = self.nation(record.country).name["zh"]
+            qualified = editor["zh"].removeprefix(country).strip()
+            if qualified and qualified != original:
+                record.variant_name = editor
+
+    def home_regiments(self):
+        def order(record):
+            price = number(self.price(record)[2])
+            return (price is None, price == 0, COUNTRIES.index(record.country),
+                    record.id.casefold() != f"regiment_{record.country.lower()}_infantry", record.id.casefold())
+        return sorted(self.references["regiment"], key=order)
 
     def lookup(self, identifier, *kinds):
         key = identifier.casefold()
