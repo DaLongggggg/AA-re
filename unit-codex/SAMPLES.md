@@ -289,3 +289,26 @@
 - 描述引用 `kesselring_description`，见 `Generals/GER/kesselring.tgi:50`。
   - 英文原文 `Localization/strings_data_AA.tgi:1774`。
   - 汉化补丁 `Localization/strings_data_AA.tgi:1774`。
+
+
+## 五国招募与槽位专项核对
+
+核对五国普通步兵团、美军两栖变体、真实零价编制、独立招募例外，以及苏军同名模板。
+逐条对照原文的价格行、成员行和招募项，并检查各成员页的反链。
+
+- `regiment_usa_infantry` 整队 50 资金（`Regiments/USA/regiment_usa_infantry.tgi:8`），`usa_infantry` ×4、`usa_infantry_mg` ×1、`usa_infantry_co` ×1。招募来源 `usa_hq_infantry`（`Buildings/USA/usa_hq_infantry.tgi:104`）。
+- `regiment_gbr_infantry` 整队 50 资金（`Regiments/GBR/regiment_gbr_infantry.tgi:8`），`gbr_infantry` ×4、`gbr_infantry_mg` ×1、`gbr_infantry_co` ×1。招募来源 `gbr_hq_infantry`（`Buildings/GBR/gbr_hq_infantry.tgi:106`）。
+- `regiment_ger_infantry` 整队 50 资金（`Regiments/GER/regiment_ger_infantry.tgi:8`），`ger_infantry` ×4、`ger_infantry_mg` ×1、`ger_infantry_co` ×1。招募来源 `ger_hq_infantry`（`Buildings/GER/ger_hq_infantry.tgi:107`）。
+- `regiment_jpn_infantry` 整队 50 资金（`Regiments/JPN/regiment_jpn_infantry.tgi:8`），`jpn_infantry` ×4、`jpn_infantry_mg` ×1、`jpn_infantry_co` ×1。招募来源 `jpn_hq_infantry`（`Buildings/JPN/jpn_hq_infantry.tgi:107`）。
+- `regiment_rus_infantry` 整队 50 资金（`Regiments/RUS/regiment_rus_infantry.tgi:8`），`rus_infantry` ×4、`rus_infantry_mg` ×1、`rus_infantry_co` ×1。招募来源 `rus_hq_infantry`（`Buildings/RUS/rus_hq_infantry.tgi:107`）。
+- `regiment_usa_infantry_amphib` 整队 50 资金（`Regiments/USA/regiment_usa_infantry.tgi:8`），`usa_infantry` ×3、`usa_infantry_amphib` ×1、`usa_infantry_mg` ×1、`usa_infantry_co` ×1。招募来源 `usa_battleship`（`Units/USA/usa_battleship.tgi:538`）、`usa_battleship_dynamic`（`Units/USA/usa_battleship.tgi:562`）、`usa_hq_infantry`（`Buildings/USA/usa_hq_infantry.tgi:125`）。
+- `regiment_usa_hq_infantry` 整队 0 资金（`Game/resource_list.tgi:47`），`usa_truck_infantry` ×1。招募来源 `usa_corps`（`Buildings/USA/usa_corps.tgi:356`）、`usa_corps_dynamic`（`Buildings/USA/usa_corps.tgi:404`）。
+- `regiment_rus_paratrooper_heavy` 整队 200 资金（`Regiments/RUS/regiment_rus_paratrooper_heavy.tgi:66`），`rus_paratrooper` ×5、`rus_paratrooper_co` ×1。招募来源 `rus_carrier`（`Units/RUS/rus_carrier.tgi:118`）、`rus_hq_airborne`（`Buildings/RUS/rus_hq_airborne.tgi:106`）。
+  - 同名模板原文 `Regiments/RUS/regiment_rus_paratrooper_heavy.tgi:1` 为普通伞兵 ×3、迫击炮伞兵 ×1、机枪伞兵 ×1、指挥官 ×1。解包选用 `Regiments/RUS/regiment_rus_paratrooper.tgi:1`，实机成员待确认。
+- `regiment_rus_paratrooper_heavy_ground` 整队 100 资金（`Regiments/RUS/regiment_rus_paratrooper_heavy.tgi:80`），`rus_paratrooper` ×5、`rus_paratrooper_co` ×1。招募来源 `rus_hq_airborne`（`Buildings/RUS/rus_hq_airborne.tgi:112`）。
+  - 同名模板原文 `Regiments/RUS/regiment_rus_paratrooper_heavy.tgi:1` 为普通伞兵 ×3、迫击炮伞兵 ×1、机枪伞兵 ×1、指挥官 ×1。解包选用 `Regiments/RUS/regiment_rus_paratrooper.tgi:1`，实机成员待确认。
+- `usa_infantry` 底层 `Cost.money` 为 0（`Game/resource_list.tgi:47`）。玩家价格为 —，未找到直接招募记录。
+- `usa_battleship` 底层 `Cost.money` 为 500（`Units/USA/usa_battleship.tgi:85`）。玩家价格为 —，未找到直接招募记录。
+- `usa_truck_supply` 底层 `Cost.money` 为 25（`Units/USA/usa_truck_supply.tgi:10`）。独立招募价 25，来源 `usa_corps`（`Buildings/USA/usa_corps.tgi:380`）、`usa_corps_dynamic`（`Buildings/USA/usa_corps.tgi:428`）。
+- `usa_truck_corps_amphibious` 底层 `Cost.money` 为 400（`Units/USA/usa_truck_corps.tgi:14`）。独立招募价 400，来源 `usa_battleship`（`Units/USA/usa_battleship.tgi:541`）、`usa_battleship_marine`（`Units/USA/usa_battleship.tgi:593`）。
+- `regiment_rus_infantry_tutorial` 底层 `Cost.money` 为 50（`Regiments/RUS/regiment_rus_infantry.tgi:8`）。玩家价格为 —，未找到直接招募记录。
