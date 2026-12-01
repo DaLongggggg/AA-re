@@ -174,6 +174,7 @@ class Record:
     description: dict = dataclass_field(default_factory=dict)
     icon: dict = dataclass_field(default_factory=dict)
     media_refs: dict = dataclass_field(default_factory=dict)
+    variant_name: dict = dataclass_field(default_factory=dict)
 
     @property
     def id(self):
@@ -186,6 +187,10 @@ class Record:
     @property
     def href(self):
         return self.page + (f"#{self.anchor}" if self.anchor else "")
+
+    @property
+    def display_name(self):
+        return self.variant_name or self.name
 
 
 def entry_type(row):
@@ -297,6 +302,7 @@ class Codex:
         self.exclusions = Counter()
         self.load_records()
         self.index_relations()
+        self.index_regiment_names()
 
     def load_records(self):
         sources = self.sources
@@ -445,6 +451,19 @@ class Codex:
         if "unpacked" in english:
             return "展开变体", editor
         return "招募途径未确认", {}
+
+    def index_regiment_names(self):
+        squads = self.references["regiment"]
+        names = Counter((record.country, record.name["zh"]) for record in squads)
+        for record in squads:
+            original = record.name["zh"]
+            if not original or names[record.country, original] < 2:
+                continue
+            editor = self.sources.labeled(field_at(record.tree, "editor_name"))
+            country = self.nation(record.country).name["zh"]
+            qualified = editor["zh"].removeprefix(country).strip()
+            if qualified and qualified != original:
+                record.variant_name = editor
 
     def home_regiments(self):
         def order(record):

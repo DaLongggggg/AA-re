@@ -32,7 +32,7 @@ def ids_html(field, codex, kinds, *, node_type=""):
         found = [r for r in codex.lookup(identifier, *kinds) if not node_type or r.index["name"] == node_type]
         if len(found) == 1:
             record = found[0]
-            label = name_html(record.name, identifier)
+            label = name_html(record.display_name, identifier)
             values.append(f'<a data-carry href="../{h(record.href)}">{label} <small>{code(identifier)}</small></a>')
         elif found:
             choices = [f'<a data-carry href="../{h(r.href)}">{h(r.index["name"])} {code(identifier)}</a>' for r in found]
@@ -98,10 +98,11 @@ def organization(record, codex):
     def memberships(index, target, basis):
         rows = []
         for regiment, fields in index.get(record.id.casefold(), ()):
-            link = f'<a data-carry href="../{h(regiment.page)}#{target}">{name_html(regiment.name, regiment.id)}</a>'
+            link = f'<a data-carry href="../{h(regiment.page)}#{target}">{name_html(regiment.display_name, regiment.id)}</a>'
             origins = " / ".join(code(field["from"]) for field in fields)
+            original = f'<small>游戏名称 {name_html(regiment.name)}</small>' if regiment.variant_name else ""
             rows.append(f'<li data-squad="{h(regiment.id)}" data-basis="{basis}" data-count="{len(fields)}">'
-                        f'{link} {code(regiment.id)} <strong>×{len(fields)}</strong> <small>{origins}</small></li>')
+                        f'{link} {code(regiment.id)} <strong>×{len(fields)}</strong> {original}<small>{origins}</small></li>')
         return rows
     effective = memberships(codex.regiments, "slots", "effective")
     declared = memberships(codex.declared_regiments, "declared-members", "declared")
@@ -432,7 +433,7 @@ def member_table(fields, codex, basis):
 def render_reference(record, codex, media):
     label = REFERENCE[record.kind]
     icon = image(record.icon, "../", title(record.name, record.id), "reference-icon")
-    title_markup = name_html(record.name, record.id, stacked=True)
+    title_markup = name_html(record.display_name, record.id, stacked=True)
     is_squad = record.kind == "regiment"
     breadcrumb = (f'<nav class="breadcrumb" aria-label="当前位置"><a data-carry href="../index.html?view=regiment#catalog">小队与编制</a></nav>'
                   if is_squad else heading_breadcrumb(label, reference=True))
@@ -445,6 +446,8 @@ def render_reference(record, codex, media):
 </div></div>'''
     tree = record.tree
     body = "" if title(record.name, "") else f'<p class="provenance">名称 {absent("有效节点没有可用的名称文本。")}</p>'
+    if record.variant_name:
+        body += f'<p>游戏名称 {name_html(record.name)}</p>{name_sources("变体名称", record.variant_name)}'
     if record.kind == "nation":
         body += nation_content(record, codex)
     elif record.kind == "special":
@@ -477,5 +480,5 @@ def render_reference(record, codex, media):
         body += f'<p class="provenance">图标 {code(record.icon["source"])} {code(record.media_refs["icon"]["field"]["from"])}</p>'
     body += full_tree(tree) + source_section(record, codex)
     content = f'{header}<div class="shell document" data-record="{h(record.id)}">{body}</div>'
-    return page(f'{title(record.name, record.id)} | {label}', content, prefix="../",
+    return page(f'{title(record.display_name, record.id)} | {label}', content, prefix="../",
                 section="catalog" if is_squad else "reference", body_class="detail")

@@ -69,7 +69,7 @@ def name_sources(label, pair):
 
 def detail_link(record, prefix="", *, fragment=True, identifier=False):
     href = record.href if fragment else record.page
-    label = code(record.id) if identifier else name_html(record.name, record.id)
+    label = code(record.id) if identifier else name_html(record.display_name, record.id)
     return f'<a data-carry href="{h(prefix + href)}">{label}</a>'
 
 

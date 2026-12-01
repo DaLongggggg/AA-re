@@ -6,6 +6,7 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -229,6 +230,8 @@ def check_inventory(codex, manifest, browser, scans):
              f"Incorrect browser metadata for {record.id}")
         need(exported["name"] == {key: record.name[key] for key in ("zh", "en", "literal")},
              f"Incorrect browser localization for {record.id}")
+        display = {key: record.variant_name[key] for key in ("zh", "en", "literal")} if record.variant_name else None
+        need(exported.get("displayName") == display, f"Incorrect browser variant name for {record.id}")
         need(record.id in scans[record.page].picks, f"Cannot add {record.id} to comparison from its entry page")
         metric_values = metric_fields(record.tree)
         price_kind, price_label, price_field, reason = codex.price(record)
@@ -397,12 +400,12 @@ def sample_report(codex, original, patch):
                 bilingual_count += 1
         output.append("")
     output[6:6] = [f"通过 {len(samples)} 条记录、{assignment_count} 处有效值和 {bilingual_count} 处本地化赋值核对。", ""]
-    return "\n".join([*output, *recruitment_report(codex, original)]), {
+    return "\n".join([*output, *recruitment_report(codex, original, patch)]), {
         "records": len(samples), "effective_values": assignment_count, "localized_values": bilingual_count,
     }
 
 
-def recruitment_report(codex, original):
+def recruitment_report(codex, original, patch):
     lines = ["", "## 五国招募与槽位专项核对", "",
              "核对五国普通步兵团、美军两栖变体、真实零价编制、独立招募例外，以及苏军同名模板。",
              "逐条对照原文的价格行、成员行和招募项，并检查各成员页的反链。", ""]
@@ -433,6 +436,25 @@ def recruitment_report(codex, original):
         tag = country.lower()
         infantry = f"{tag}_infantry"
         squad(f"regiment_{infantry}", {infantry: 4, f"{infantry}_mg": 1, f"{infantry}_co": 1}, "50", f"{tag}_hq_infantry")
+    home = confined(SITE, "index.html").read_text(encoding="utf-8")
+    for country in COUNTRIES:
+        unit_id = f"{country.lower()}_infantry"
+        regular, amphibious = [codex.lookup(f"regiment_{unit_id}{suffix}", "regiment")[0] for suffix in ("", "_amphib")]
+        editor = amphibious.variant_name
+        need(not regular.variant_name and editor.get("zh", "").endswith("两栖"), f"Missing named amphibious variant for {country}")
+        key, reference = original.assignment(editor["field"])
+        loc_key, localized = patch.assignment(editor["zh_from"])
+        need(key.casefold() == "editor_name" and reference == '"#' + loc_key + '"' and localized == '"' + editor["zh"] + '"',
+             f"Wrong amphibious variant localization for {country}")
+        card = home.split(f'data-card="{amphibious.id}"', 1)[1].split('</li>', 1)[0]
+        unit_card = home.split(f'data-card="{unit_id}_amphib"', 1)[1].split('</li>', 1)[0]
+        unit = codex.lookup(f"{unit_id}_amphib", "unit")[0]
+        detail = confined(SITE, unit.page).read_text(encoding="utf-8")
+        affiliation = detail.split(f'data-squad="{amphibious.id}"', 1)[1].split('</li>', 1)[0]
+        name = escape(editor["zh"], quote=True)
+        need(f'<h3>{name}' in card and name in unit_card and name in affiliation,
+             f"Variant name not visible throughout the catalog for {country}")
+        lines.append(f"- `{amphibious.id}` 显示「{editor['zh']}」。编辑器名称引用 `{editor['field']}`，译文 `{editor['zh_from']}`。")
     squad("regiment_usa_infantry_amphib", {"usa_infantry": 3, "usa_infantry_amphib": 1, "usa_infantry_mg": 1,
                                           "usa_infantry_co": 1}, "50", "usa_hq_infantry")
     squad("regiment_usa_hq_infantry", {"usa_truck_infantry": 1}, "0", "usa_corps")

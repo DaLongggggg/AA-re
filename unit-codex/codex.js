@@ -44,7 +44,8 @@
   }
 
   function recordName(record) {
-    return record.name.zh || record.name.en || record.name.literal || record.id;
+    const name = record.displayName ?? record.name;
+    return name.zh || name.en || name.literal || record.id;
   }
 
   function compareHeading(record) {
@@ -62,11 +63,12 @@
     }
     const link = element("a", recordName(record));
     link.href = withPicks(root + record.href);
-    if (record.name.en && record.name.zh && record.name.en !== record.name.zh) {
-      const english = element("small", record.name.en, "original");
+    const name = record.displayName ?? record.name;
+    if (name.en && name.zh && name.en !== name.zh) {
+      const english = element("small", name.en, "original");
       english.lang = "en";
       link.append(english);
-    } else if (record.name.en && !record.name.zh) {
+    } else if (name.en && !name.zh) {
       link.lang = "en";
     }
     const identifier = element("small");

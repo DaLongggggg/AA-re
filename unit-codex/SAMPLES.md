@@ -301,6 +301,11 @@
 - `regiment_ger_infantry` 整队 50 资金（`Regiments/GER/regiment_ger_infantry.tgi:8`），`ger_infantry` ×4、`ger_infantry_mg` ×1、`ger_infantry_co` ×1。招募来源 `ger_hq_infantry`（`Buildings/GER/ger_hq_infantry.tgi:107`）。
 - `regiment_jpn_infantry` 整队 50 资金（`Regiments/JPN/regiment_jpn_infantry.tgi:8`），`jpn_infantry` ×4、`jpn_infantry_mg` ×1、`jpn_infantry_co` ×1。招募来源 `jpn_hq_infantry`（`Buildings/JPN/jpn_hq_infantry.tgi:107`）。
 - `regiment_rus_infantry` 整队 50 资金（`Regiments/RUS/regiment_rus_infantry.tgi:8`），`rus_infantry` ×4、`rus_infantry_mg` ×1、`rus_infantry_co` ×1。招募来源 `rus_hq_infantry`（`Buildings/RUS/rus_hq_infantry.tgi:107`）。
+- `regiment_usa_infantry_amphib` 显示「美国步兵团 - 两栖」。编辑器名称引用 `Regiments/USA/regiment_usa_infantry.tgi:68`，译文 `Localization/strings_data_AA.tgi:2960`。
+- `regiment_gbr_infantry_amphib` 显示「英国步兵团 - 两栖」。编辑器名称引用 `Regiments/GBR/regiment_gbr_infantry.tgi:68`，译文 `Localization/strings_data_AA.tgi:2799`。
+- `regiment_ger_infantry_amphib` 显示「德国步兵团 - 两栖」。编辑器名称引用 `Regiments/GER/regiment_ger_infantry.tgi:68`，译文 `Localization/strings_data_AA.tgi:2746`。
+- `regiment_jpn_infantry_amphib` 显示「日本步兵团 - 两栖」。编辑器名称引用 `Regiments/JPN/regiment_jpn_infantry.tgi:68`，译文 `Localization/strings_data_AA.tgi:2852`。
+- `regiment_rus_infantry_amphib` 显示「苏联步兵团 - 两栖」。编辑器名称引用 `Regiments/RUS/regiment_rus_infantry.tgi:68`，译文 `Localization/strings_data_AA.tgi:2907`。
 - `regiment_usa_infantry_amphib` 整队 50 资金（`Regiments/USA/regiment_usa_infantry.tgi:8`），`usa_infantry` ×3、`usa_infantry_amphib` ×1、`usa_infantry_mg` ×1、`usa_infantry_co` ×1。招募来源 `usa_battleship`（`Units/USA/usa_battleship.tgi:538`）、`usa_battleship_dynamic`（`Units/USA/usa_battleship.tgi:562`）、`usa_hq_infantry`（`Buildings/USA/usa_hq_infantry.tgi:125`）。
 - `regiment_usa_hq_infantry` 整队 0 资金（`Game/resource_list.tgi:47`），`usa_truck_infantry` ×1。招募来源 `usa_corps`（`Buildings/USA/usa_corps.tgi:356`）、`usa_corps_dynamic`（`Buildings/USA/usa_corps.tgi:404`）。
 - `regiment_rus_paratrooper_heavy` 整队 200 资金（`Regiments/RUS/regiment_rus_paratrooper_heavy.tgi:66`），`rus_paratrooper` ×5、`rus_paratrooper_co` ×1。招募来源 `rus_carrier`（`Units/RUS/rus_carrier.tgi:118`）、`rus_hq_airborne`（`Buildings/RUS/rus_hq_airborne.tgi:106`）。

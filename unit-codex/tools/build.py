@@ -71,7 +71,7 @@ def card(record, codex):
                     ))
                     evidence = ' data-card-representative' if target == 'slots' else ''
                     links.append(f'<span>{heading} <a data-carry{evidence} href="{h(squad.page)}#{target}">'
-                                 f'{h(title(squad.name, squad.id))} {code(squad.id)}</a></span>')
+                                 f'{h(title(squad.display_name, squad.id))} {code(squad.id)}</a></span>')
             count = len({squad.id for squad, _ in (*confirmed, *declared)})
             links.append(f'<a data-carry href="{h(record.page)}#organization">查看全部编制（{count}）</a>')
             relations = f'<div class="card-relations">{"".join(links)}</div>'
@@ -85,12 +85,13 @@ def card(record, codex):
             status += ' / 同名模板冲突'
         relations = f'<p class="card-relations">{h(status)}</p>'
     shown_price = raw(price_field) if number(price_field) is not None else ""
+    original = f'\n      <small>游戏名称 {name_html(record.name)}</small>' if record.variant_name else ""
     return f'''<li class="catalog-card" data-card="{h(record.id)}" data-card-price="{h(shown_price)}">
   <a class="catalog-card-link" href="{h(record.page)}" data-carry>
     {cover}<div class="card-title">
       <p>{h(title(nation.name, record.country))} <span aria-hidden="true">/</span> {h(role)}</p>
-      <h3>{name_html(record.name, record.id, stacked=True)}</h3>
-{headline_price}
+      <h3>{name_html(record.display_name, record.id, stacked=True)}</h3>
+{headline_price}{original}
       <small>{code(record.id)}</small>
     </div>
   </a>
@@ -230,6 +231,7 @@ def catalog_row(record, codex, *, search_ids):
         "id": record.id, "href": record.href, "section": record.kind, "category": record.category,
         "country": record.country, "countryName": title(country.name, record.country),
         "name": {key: record.name[key] for key in ("zh", "en", "literal")}, "icon": icon,
+        **({"displayName": {key: record.variant_name[key] for key in ("zh", "en", "literal")}} if record.variant_name else {}),
         "searchIds": search_ids, "searchNames": search_names, "source": record.source, "stats": stats,
         "priceKind": price_kind, "priceLabel": price_label, "priceReason": reason,
         "memberCount": sum(len(fields) for _, fields in group_members(member_fields(record.tree))) if record.kind == "regiment" else None,

@@ -24,6 +24,7 @@
 - 能力沿 `PerformerComponent`、`DefenderComponent`、`OnDeathAbility` 和 `Faction.Ability` 读取。内嵌定义直接取有效值，`ability_ids` 指向的特技按完整 ID 对应 `SpecialOps/` 定义。作用距离、再用间隔、动作后等待和效果量各保留原字段，依据为 `Templates/template_abilitydefinition.tgi`、`template_actorability.tgi` 和 `template_ability_effect.tgi`。效果表列定义值，实际结算与模板中的其它字段有关。
 - 研究依据 `ResearchItem.property_ids`，前置和支援属性依据 `required_*` 和 `SupportProperty` 字段。编制成员按 `OrganizationComponent.Slot.element_ids` 做完整 ID 反查。关系无法解析到站内记录时保留原 ID。完整有效树逐个列出列表声明和列表项，未释义字段标「含义待确认」。缺失数值以「—」标明原因，符合价格口径的 0 正常显示和排序。
 - 小队页按槽位合计每个成员，并提供成员和招募来源的链接及赋值行。有直接招募记录且 ID 与成员的 `regiment_` 前缀组合匹配时，成员卡优先指向该编制，详情保留全部关联。编辑器名称有 `Tutorial` 或 `Unpacked` 的未匹配编制分别标为教程变体或展开变体，其余标为招募途径未确认。
+- 同国同名小队在编辑器译名含有国名之外的区分信息时，卡片和成员关系采用有出处的变体名，保留游戏名称和完整 ID。
 - 同名模板冲突单列两套槽位。苏军重型伞兵的两个实例均引用 `AARUSRegimentParatrooper`，解包有效树选用普通定义，重型文件的本地声明另有迫击炮兵和机枪兵。两种来源分别显示并保留成员反链，实机成员待确认。
 - 游戏素材按 `web/assets.json` 的 `source` 查 `path`。绝对式游戏路径从 `Data` 根查找，相对式从对应 TGI 所在目录查找。`%sIcon` 展开 `View.resource_prefix`，UI 路径的 `/%s/` 依次尝试通用、1280、800。将军视频采用 `Video.rwd` 的网页转码，保留原版海报，图片重新压缩为 WebP。缺少可用于网页查看的网格和 glTF，模型区显示原因和可用的原模型引用。
 
