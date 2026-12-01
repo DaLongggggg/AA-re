@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="《Axis &amp; Allies》单位图鉴与数据索引">
+  <title>档案对比 | 单位图鉴</title>
+  <link rel="stylesheet" href="codex.css">
+  <script defer src="data/catalog.js"></script>
+  <script defer src="codex.js"></script>
+</head>
+<body class="" data-root="">
+  <a class="skip-link" href="#main">跳到内容</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" data-carry href="index.html" aria-label="AA-re，图鉴首页">AA-re</a>
+      <nav class="masthead-nav" aria-label="站点栏目"><a data-carry href="index.html">图鉴</a><a data-carry href="reference/index.html">资料索引</a><a data-carry data-compare-link aria-current="page" href="compare.html">对比</a></nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"><div class="record-heading"><div class="shell compact-heading">
+  <h1>档案对比</h1>
+  <p>从图鉴选择最多 4 项，逐列核对属性和赋值出处。</p>
+</div></div>
+<div class="shell compare-page">
+  <div class="section-heading"><h2 id="compare-heading" tabindex="-1">已选档案</h2>
+    <a data-carry href="index.html#catalog">返回条目列表</a>
+  </div>
+  <noscript><p>开启 JavaScript 后即可比较档案。条目页的静态属性表可直接阅读。</p></noscript>
+  <p class="compare-status" data-compare-status role="status"></p>
+  <div data-compare-content></div>
+  <section class="home-sources"><h2>数据出处</h2>
+  <p>表格保留有效字段的原始数值和最终赋值行。— 表示源树未给出相应数值，数字 0 是该字段明确提供的值。</p></section>
+</div></main>
+  <aside class="compare-tray" aria-label="已选档案" data-compare-tray hidden>
+    <div class="shell tray-inner">
+      <div><p class="tray-count" data-tray-count></p><p class="compare-status" data-tray-status role="status" hidden></p></div>
+      <div class="tray-actions"><button class="quiet" type="button" data-clear-compare>清空</button>
+        <a class="primary" data-carry href="compare.html">查看对比</a></div>
+    </div>
+  </aside>
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <span>Axis &amp; Allies（2004）<span class="foot-divider"></span>游戏版本 1.0.5.0 <code>AVars_version.tgi:8</code></span>
+      <span>非官方资料站。游戏素材及译文归各自权利人所有。</span>
+    </div>
+  </footer>
+</body>
+</html>
