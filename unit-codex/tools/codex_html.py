@@ -130,17 +130,20 @@ def page(label, content, *, prefix="", section="", description="", body_class=""
 '''
 
 
-def metrics_table(tree, *, general=False):
+def metrics_table(tree, *, general=False, price=None):
     metrics = metric_fields(tree)
     rows = []
     for key, label, unit, path in METRICS:
         if (key == "experience") != general:
             continue
         field = metrics[key]
+        reason = "未提供数值"
+        if key == "money" and price is not None:
+            _, label, field, reason = price
         value = number(field)
         original_key = field.get("key", path.rpartition("/")[2])
         origin = field.get("from", "")
-        rendered_value = h(raw(field)) if value is not None else absent("未提供数值")
+        rendered_value = h(raw(field)) if value is not None else absent(reason)
         source = code(origin) if origin else "—"
         rows.append(f'<tr data-metric="{key}" data-raw="{h(raw(field))}" data-source="{h(origin)}">'
                     f'<th scope="row">{h(label)}<small>{code(original_key)}</small></th>'

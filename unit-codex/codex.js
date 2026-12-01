@@ -5,6 +5,7 @@
   if (!data) return;
 
   const { records, metrics, categories } = data;
+  const priceKinds = ["squad", "unit", "construction"];
   const params = new URLSearchParams(location.search);
   const root = document.body.dataset.root;
   const limit = 4;
@@ -111,24 +112,35 @@
     const body = table.createTBody();
     body.append(compareRow("国家", entries, (cell, record) => { cell.textContent = record.countryName; }));
     body.append(compareRow("类别", entries, (cell, record) => { cell.textContent = categories[record.category]; }));
+    if (entries.some(record => record.section === "regiment")) {
+      body.append(compareRow("成员槽位（有效树）", entries, (cell, record) => { cell.textContent = record.memberCount ?? "—"; }));
+    }
     for (const metric of metrics) {
       const forGenerals = metric.key === "experience";
       if (!entries.some(record => (record.section === "general") === forGenerals)) continue;
-      const label = metric.unit ? `${metric.label}（${metric.unit}）` : metric.label;
-      const row = compareRow(label, entries, (cell, record) => {
-        const stat = record.stats[metric.key];
-        cell.className = "numeric";
-        cell.textContent = stat ? stat.raw : "—";
-        if (stat) {
-          const origin = element("small");
-          origin.append(element("code", stat.from));
-          cell.append(origin);
-        } else {
-          cell.setAttribute("title", "源数据未提供数值");
-        }
-      });
-      row.dataset.compareMetric = metric.key;
-      body.append(row);
+      const kinds = metric.key === "money" ? priceKinds.filter(kind => entries.some(record => record.priceKind === kind)) : [""];
+      for (const kind of kinds) {
+        const name = kind ? entries.find(record => record.priceKind === kind).priceLabel : metric.label;
+        const label = metric.unit ? `${name}（${metric.unit}）` : name;
+        const row = compareRow(label, entries, (cell, record) => {
+          const applies = !kind || record.priceKind === kind;
+          const stat = applies ? record.stats[metric.key] : undefined;
+          cell.className = "numeric";
+          cell.textContent = stat ? stat.raw : "—";
+          if (stat) {
+            const origin = element("small");
+            origin.append(element("code", stat.from));
+            cell.append(origin);
+          } else if (kind && applies) {
+            cell.append(element("small", record.priceReason));
+          } else {
+            cell.setAttribute("title", applies ? "源数据未提供数值" : "该档案不适用此价格口径");
+          }
+        });
+        row.dataset.compareMetric = metric.key;
+        if (kind) row.dataset.priceKind = kind;
+        body.append(row);
+      }
     }
     body.append(compareRow("实例出处", entries, (cell, record) => { cell.append(element("code", record.source)); }));
     region.append(table);
@@ -209,13 +221,16 @@
     const nation = form.elements.namedItem("nation");
     const category = form.elements.namedItem("category");
     const sort = form.elements.namedItem("sort");
-    const controls = [search, nation, category, sort];
+    const view = form.elements.namedItem("view");
+    const viewGroup = document.querySelector(".catalog-views");
+    const viewButtons = [...viewGroup.querySelectorAll("[data-view]")];
+    const controls = [search, nation, category, sort, view];
     const normalize = value => value.normalize("NFKC").toLocaleLowerCase("zh-CN");
     const collator = new Intl.Collator("zh-CN", { sensitivity: "base", numeric: true });
     const entries = [...grid.querySelectorAll("[data-card]")].map((node, originalIndex) => {
       const record = records[node.dataset.card];
       const names = record.searchIds.flatMap(id => Object.values(records[id].name));
-      const searchText = normalize([...names, ...record.searchIds, record.countryName, record.country].join(" "));
+      const searchText = normalize([...names, ...record.searchNames, ...record.searchIds, record.countryName, record.country].join(" "));
       return { record, node, searchText, originalIndex };
     });
     let currentPage = Number.isInteger(saved.page) ? saved.page : 1;
@@ -223,6 +238,7 @@
       control.value = saved.filters?.[control.name] ?? params.get(control.name) ?? "";
       if (control.value === "" && control.tagName === "SELECT") control.selectedIndex = 0;
     }
+    if (!viewButtons.some(button => button.dataset.view === view.value)) view.value = "";
 
     function order(a, b) {
       if (!sort.value) return a.originalIndex - b.originalIndex;
@@ -235,13 +251,19 @@
       if (left === undefined || right === undefined) {
         return Number(left === undefined) - Number(right === undefined) || a.originalIndex - b.originalIndex;
       }
+      if (key === "money" && a.record.priceKind !== b.record.priceKind) {
+        return priceKinds.indexOf(a.record.priceKind) - priceKinds.indexOf(b.record.priceKind);
+      }
       return (direction === "asc" ? left - right : right - left) || a.originalIndex - b.originalIndex;
     }
 
     function refresh() {
       const terms = normalize(search.value).trim().split(/\s+/u).filter(Boolean);
+      const scope = view.value || (terms.length || category.value ? "all" : "regiment");
+      for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === scope));
       const matching = entries.filter(({ record, searchText }) => (
-        (!nation.value || nation.value === record.country)
+        (scope === "all" || scope === record.section)
+        && (!nation.value || nation.value === record.country)
         && (!category.value || category.value === record.category)
         && terms.every(term => searchText.includes(term))
       )).sort(order);
@@ -274,7 +296,21 @@
 
     search.addEventListener("input", applyFilters);
     search.addEventListener("compositionend", applyFilters);
-    for (const input of [nation, category, sort]) input.addEventListener("change", applyFilters);
+    for (const input of [nation, sort]) input.addEventListener("change", applyFilters);
+    category.addEventListener("change", event => {
+      if (view.value && view.value !== "all" && category.value &&
+          !entries.some(({ record }) => record.section === view.value && record.category === category.value)) {
+        view.value = "";
+      }
+      applyFilters(event);
+    });
+    for (const button of viewButtons) button.addEventListener("click", () => {
+      view.value = button.dataset.view;
+      if (view.value !== "all" && !entries.some(({ record }) => record.section === view.value && record.category === category.value)) {
+        category.value = "";
+      }
+      applyFilters();
+    });
     form.addEventListener("submit", event => { event.preventDefault(); applyFilters(); });
     form.addEventListener("reset", event => {
       event.preventDefault();
@@ -289,6 +325,7 @@
       });
     }
     refresh();
+    viewGroup.hidden = false;
     form.hidden = false;
   }
 

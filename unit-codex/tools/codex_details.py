@@ -1,9 +1,8 @@
 """Render source-backed fields and relations for individual records."""
 
-from collections import defaultdict
-
 from codex_data import (
-    CATEGORIES, REFERENCE, field_at, flatten, ids, items, node_at, number, raw, text_value, title,
+    CATEGORIES, REFERENCE, field_at, flatten, group_members, ids, items, member_fields, node_at, number,
+    raw, text_value, title,
 )
 from codex_html import (
     absent, code, compare_button, country_label, data_sources, description_html, detail_link, entry_header,
@@ -96,20 +95,38 @@ def properties(record, codex):
 
 def organization(record, codex):
     tree = record.tree
-    groups = defaultdict(list)
-    for regiment, field in codex.regiments.get(record.id.casefold(), ()):
-        groups[regiment.href].append((regiment, field.get("from")))
-    recognized = []
-    for matches in groups.values():
-        links = " / ".join(code(origin) for origin in dict.fromkeys(value for _, value in matches) if origin)
-        recognized.append(f'<li>{detail_link(matches[0][0], "../")}<small>{links}</small></li>')
+    def memberships(index, target, basis):
+        rows = []
+        for regiment, fields in index.get(record.id.casefold(), ()):
+            link = f'<a data-carry href="../{h(regiment.page)}#{target}">{name_html(regiment.name, regiment.id)}</a>'
+            origins = " / ".join(code(field["from"]) for field in fields)
+            rows.append(f'<li data-squad="{h(regiment.id)}" data-basis="{basis}" data-count="{len(fields)}">'
+                        f'{link} {code(regiment.id)} <strong>×{len(fields)}</strong> <small>{origins}</small></li>')
+        return rows
+    effective = memberships(codex.regiments, "slots", "effective")
+    declared = memberships(codex.declared_regiments, "declared-members", "declared")
+    membership = related_items(effective, "有效槽位未引用这个完整 ID。")
+    if declared:
+        membership += ('<h3>同名模板原文中的编制</h3>'
+                       '<p class="hint">以下记录来自同名模板原文。解包有效树采用了另一份同名定义，实机编制待确认。</p>'
+                       + related_items(declared, ""))
     layout = relation_row("编制布局", field_at(tree, "organizationcomponent/layout_ids"), codex, "organization",
                           node_type="OrganizationLayout")
     recruits = [relation_row("可招募", field_at(actor, "actor_ids"), codex, "regiment", "unit", "building")
                 for actor in items(tree, "recruitcomponent", "recruitactor")]
-    body = (f'<h3>所属编制</h3>{related_items(recognized, "编制的有效槽位没有引用此 ID。")}'
-            f'<h3>布局与招募</h3>{related_items([layout, *recruits], "当前记录没有布局或招募引用。") }')
+    body = (f'<h3>有效树中的编制</h3>{membership}{recruit_routes(record, codex)}'
+            f'<h3>布局与可招募对象</h3>{related_items([layout, *recruits], "当前记录没有布局或招募其他对象的引用。") }')
     return section("organization", "所属编制", body)
+
+
+def recruit_routes(record, codex):
+    routes = []
+    for actor, field in codex.recruiters.get(record.id.casefold(), ()):
+        actor_type = "建筑" if actor.kind == "building" else "单位" if actor.kind == "unit" else "编制"
+        routes.append(f'<li data-recruiter="{h(actor.id)}" data-origin="{h(field["from"])}">'
+                      f'<strong>{actor_type}</strong> {detail_link(actor, "../")} {code(actor.id)} '
+                      f'<small>{code(field["from"])}</small></li>')
+    return '<h3>直接招募来源</h3>' + related_items(routes, "未找到建筑或单位的直接招募记录。")
 
 
 def ability_effects(definition, codex):
@@ -260,13 +277,17 @@ def source_section(record, codex):
 
 
 def common_entry(record, codex, media):
-    overview = section("facts", "有效属性", metrics_table(record.tree))
+    overview = section("facts", "有效属性", metrics_table(record.tree, price=codex.price(record)))
     description = ("单位数据只提供名称和编辑器名，当前记录没有描述文本。" if record.kind == "unit"
                    else "该建筑 TGI 没有可用的描述文本。")
     overview += section("description", "描述", description_html(record.description, description))
     combat = ('<p class="hint">再用间隔、动作后等待和效果量按原字段列出。效果量是定义值，实战结算受其他字段影响。</p>'
               + abilities_for(record, codex, media))
-    return (overview + section("abilities", "能力", combat) + properties(record, codex) + organization(record, codex)
+    association = organization(record, codex)
+    if record.kind == "unit":
+        overview = association + overview
+        association = ""
+    return (overview + section("abilities", "能力", combat) + properties(record, codex) + association
             + section("appearance", "外观与关联素材", media_notes(record)) + full_tree(record.tree) + source_section(record, codex))
 
 
@@ -344,7 +365,8 @@ def nation_content(record, codex):
             factions.append(f'<li>{detail_link(found[0], "../")} {code(identifier)}</li>')
     listing = []
     for category, label in CATEGORIES.items():
-        matching = [r for r in codex.entries if r.category == category and r.country == record.country]
+        matching = [r for r in (*codex.entries, *codex.references["regiment"])
+                    if r.category == category and r.country == record.country]
         if matching:
             listing.append(f'<li><a data-carry href="../index.html?nation={record.country}&amp;category={category}#catalog">'
                            f'{label} <span>{len(matching)}</span></a></li>')
@@ -370,19 +392,56 @@ def regiment_content(record, codex):
         slots = f'<ol class="relations">{"".join(positions)}</ol>'
     else:
         slots = f'<p>{absent("该编制没有声明槽位。")}</p>'
-    return (section("slots", "编制槽位", related_items([layout], "没有布局引用。") + slots)
-            + section("facts", "编制属性", metrics_table(record.tree)) + properties(record, codex))
+    price = codex.price(record)
+    context, editor = codex.regiment_context(record)
+    _, label, field, reason = price
+    amount = f'<strong>{h(raw(field))} 资金</strong> {code(field["from"])}' if number(field) is not None else absent(reason)
+    status = f'<p>{context}</p>'
+    if editor:
+        status += f'<p>{name_html(editor)}</p>{name_sources("编辑器名称", editor)}'
+    recruitment = f'<p>{label} {amount}</p>{status}{recruit_routes(record, codex)}'
+    members = member_table(member_fields(record.tree), codex, "effective")
+    declared = ""
+    if conflict := codex.slot_conflicts.get(record.id):
+        note = (f'<p>两份文件都声明了 {code(conflict["name"])}。解包时保留的定义为 {code(conflict["kept"])}。'
+                f'下表来自同名声明 {code(conflict["declared"])}，实机采用哪份编制待确认。</p>')
+        if conflict["names"]:
+            source_name = conflict["names"][0]
+            note += f'<p>原文声明名称 {name_html(source_name)}</p>{name_sources("原文声明名称", source_name)}'
+        declared = section("declared-members", "同名模板原文中的成员", note + member_table(conflict["fields"], codex, "declared"))
+    positions = f'<details><summary>逐个查看有效槽位</summary>{slots}</details>'
+    return (section("recruitment", "招募", recruitment)
+            + section("slots", "编制成员（有效树）", members + related_items([layout], "没有布局引用。") + positions)
+            + declared + section("facts", "编制属性", metrics_table(record.tree, price=price)) + properties(record, codex))
+
+
+def member_table(fields, codex, basis):
+    rows = []
+    for identifier, matches in group_members(fields):
+        member = ids_html(matches[0], codex, ("unit", "building"))
+        origins = " / ".join(code(field["from"]) for field in matches)
+        rows.append(f'<tr data-member="{h(identifier)}" data-basis="{basis}" data-count="{len(matches)}">'
+                    f'<th scope="row">{member}</th><td class="numeric">{len(matches)}</td><td>{origins}</td></tr>')
+    if not rows:
+        return f'<p>{absent("没有填入成员的槽位。")}</p>'
+    return ('<div class="scroll-table member-table" role="region" aria-label="成员与数量" tabindex="0">'
+            '<table><thead><tr><th scope="col">成员</th><th scope="col">数量</th><th scope="col">槽位出处</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 
 
 def render_reference(record, codex, media):
     label = REFERENCE[record.kind]
     icon = image(record.icon, "../", title(record.name, record.id), "reference-icon")
     title_markup = name_html(record.name, record.id, stacked=True)
+    is_squad = record.kind == "regiment"
+    breadcrumb = (f'<nav class="breadcrumb" aria-label="当前位置"><a data-carry href="../index.html?view=regiment#catalog">小队与编制</a></nav>'
+                  if is_squad else heading_breadcrumb(label, reference=True))
+    action = f'\n  <div class="squad-actions">{compare_button(record)}</div>' if is_squad else ""
     header = f'''<div class="record-heading reference-heading"><div class="shell">
-  {heading_breadcrumb(label, reference=True)}
+  {breadcrumb}
   <div class="reference-title">{icon}<div><h1>{title_markup}</h1>
     <p class="record-id">{code(record.id)} {country_label(codex, record.country) if record.country and record.kind != 'nation' else ''}</p>
-  </div></div>
+  </div></div>{action}
 </div></div>'''
     tree = record.tree
     body = "" if title(record.name, "") else f'<p class="provenance">名称 {absent("有效节点没有可用的名称文本。")}</p>'
@@ -418,4 +477,5 @@ def render_reference(record, codex, media):
         body += f'<p class="provenance">图标 {code(record.icon["source"])} {code(record.media_refs["icon"]["field"]["from"])}</p>'
     body += full_tree(tree) + source_section(record, codex)
     content = f'{header}<div class="shell document" data-record="{h(record.id)}">{body}</div>'
-    return page(f'{title(record.name, record.id)} | {label}', content, prefix="../", section="reference", body_class="detail")
+    return page(f'{title(record.name, record.id)} | {label}', content, prefix="../",
+                section="catalog" if is_squad else "reference", body_class="detail")
