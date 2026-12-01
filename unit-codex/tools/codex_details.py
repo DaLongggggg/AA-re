@@ -202,7 +202,7 @@ def ability_card(label, binding, definition, record, codex, media, target):
   {description_html(desc, "能力定义没有可用描述。")}
   {data_points(points)}
   {ability_effects(definition, codex)}
-  {relations}
+{relations}
   <p class="provenance">能力出处 {" / ".join(map(code, sources))}</p>
   {name_sources("名称", name)}{name_sources("描述", desc)}{icon_source}
 </article>'''
