@@ -3,16 +3,17 @@
 《Axis & Allies》（2004，TimeGate Studios / Atari）的逆向与粉丝 wiki 项目。
 A reverse-engineering and fan-wiki project for *Axis & Allies* (2004).
 
-> 状态：建设中 / Work in progress
+[打开网页试玩与资料馆](https://dalongggggg.github.io/AA-re/)
 
 ## 内容
 
 | 目录 | 说明 |
 |---|---|
+| [`skirmish/`](skirmish/index.html) | **圣洛遭遇战**。在原版圣洛地形上招募、指挥美军步兵团，与电脑对手争夺据点。 |
 | [`campaign-museum/`](campaign-museum/index.html) | **战役博物馆**：盟军与轴心两大战役的任务、地图、简报与过场影片 |
 | [`unit-codex/`](unit-codex/index.html) | **单位图鉴**：五大国的单位、建筑与将军的属性、技能与外观 |
 
-两个站点都是纯静态页面（HTML + CSS + 原生 JS + JSON），不依赖任何外部 CDN，可以离线打开，也可以直接部署到任意静态托管（如 GitHub Pages）。
+试玩和两个资料站都可离线打开，也可部署到 GitHub Pages 等静态托管服务。
 
 ## 本地预览
 
@@ -25,7 +26,7 @@ python -m http.server 8000
 
 ## 数据来源
 
-页面里的名称、数值、地图与素材都来自游戏安装目录中的资源文件，经「解包 → 解析 → 转码」管线自动生成，不靠手工录入。
+两个资料站的名称、数值、地图与素材由游戏资源解包、解析和转码生成。网页试玩复用原版圣洛地形及步兵团编制、招募价。移动、交战、敌军和占领规则为本作试玩设计。
 原始资源包（`.rwd`）及其全量解包数据**不在本仓库内**。
 
 ## 版权与致谢

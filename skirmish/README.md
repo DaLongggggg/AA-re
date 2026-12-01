@@ -24,7 +24,7 @@
 
 ## 地貌底图接入
 
-`unpack/parsed/maps.json` 中的圣洛研究条目为 `Maps/(3v3)Saint_lo.RMP`。索引记录为 257 × 257 高度采样，共 66,049 点。`images.terrain`、`images.hillshade` 指向的派生图名也出现在 `unpack/web/assets.json`。地貌可由入口配置提供，属性留空时绘制内置地形。
+战场使用战役博物馆已生成的[圣洛山体阴影图](../campaign-museum/assets/maps/3v3-saint-lo-hillshade.webp)。它来自 `unpack/parsed/maps.json` 中的 `Maps/(3v3)Saint_lo.RMP`，原图有 257 × 257 个高度采样，共 66,049 点。[原地图资料页](../campaign-museum/skirmish/3v3-saint-lo.html) 可查看完整的地形和阴影图。
 
 可在 `index.html` 的 `canvas#battle-map` 上设置 `data-relief-src`。浏览器相对于该 HTML 解析图像路径，成功加载后重绘地貌层。约定图像上方朝北，绘制时保持纵横比并居中裁切至 1120 × 720，直接映射到平面世界坐标。道路、障碍、队伍和占领圈叠加在上层。寻路与视线读取 `map.js` 的多边形。
 
@@ -51,4 +51,4 @@ node skirmish/tools/browser-check.mjs
 | 390 × 844 触屏模拟 | 从仓库子路径进入，依次点选三队、点广场移动，同轮获胜并重开。 |
 | 可选地貌层 | 独立测试图用相对路径接入，`file://` 和仓库子路径的画布都在加载后变更。 |
 
-浏览器验收使用 Chrome 的桌面与触屏模拟。实际手机和正式 Pages 的验收由集成环节完成。
+桌面及触屏模拟已在浏览器中验收。发布入口加载实际圣洛阴影图后，也已离线复验框选、绕障、胜负和重开。移动端使用 390 × 844 触屏视口，真机表现待测。

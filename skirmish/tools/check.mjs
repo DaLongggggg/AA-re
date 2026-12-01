@@ -7,16 +7,13 @@ const site = new URL("../", import.meta.url);
 const unpack = process.argv[2] && resolve(process.argv[2]);
 const load = (name) => readFile(new URL(name, site), "utf8");
 const html = await load("index.html");
-for (const [, path] of html.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
-  assert.match(path, /^(?:[a-z]+\/)*[a-z-]+\.(?:js|css)$/);
-  await access(new URL(path, site));
-}
-const relief = html.match(/\bdata-relief-src="([^"]*)"/);
-assert(relief, "Missing optional relief attribute");
-const reliefPath = relief[1].trim();
-if (reliefPath) {
-  assert(!/^(?:[a-z][a-z\d+.-]*:|[/\\])/i.test(reliefPath), "Use a relative relief path");
-  await access(new URL(reliefPath, site));
+const checkout = new URL("../", site);
+assert.match(html, /\bdata-relief-src="/);
+for (const [, path] of html.matchAll(/\s(?:src|href|data-relief-src)="([^"]+)"/g)) {
+  assert(!/^(?:[a-z][a-z\d+.-]*:|[/\\])/i.test(path), "Use a relative URL: " + path);
+  const target = new URL(path, site);
+  assert(target.href.startsWith(checkout.href), "Link outside the checkout: " + path);
+  await access(target);
 }
 
 const source = await Promise.all(["data/rosters.js", "map.js", "battle.js"].map(load));

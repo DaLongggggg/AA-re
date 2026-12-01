@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AA-re · Axis &amp; Allies（2004）粉丝维基</title>
+<title>AA-re · 圣洛遭遇战与游戏资料馆</title>
 <style>
   :root { color-scheme: light dark; --bg:#f4f1ea; --fg:#1f2328; --card:#ffffff; --line:#d9d2c3; --accent:#7a1f1f; --muted:#6b6660; }
   @media (prefers-color-scheme: dark) { :root { --bg:#17181c; --fg:#e6e3dc; --card:#22242a; --line:#3a3d45; --accent:#e0a0a0; --muted:#9a958d; } }
@@ -14,7 +14,7 @@
   h1 { margin:0 0 8px; font-size:clamp(28px,5vw,44px); letter-spacing:.04em; }
   h1 span { color:var(--accent); }
   .sub { margin:0; color:var(--muted); }
-  nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,340px)); gap:20px; }
+  nav { width:min(100%,1040px); display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px; }
   a.card { display:block; padding:24px 26px; background:var(--card); border:1px solid var(--line); border-radius:14px;
            color:inherit; text-decoration:none; transition:transform .15s ease,border-color .15s ease; }
   a.card:hover, a.card:focus-visible { transform:translateY(-3px); border-color:var(--accent); outline:none; }
@@ -26,16 +26,20 @@
 <body>
   <header>
     <h1>AA<span>-</span>re</h1>
-    <p class="sub">《Axis &amp; Allies》（2004）非官方粉丝维基 · 资料全部由游戏数据自动生成</p>
+    <p class="sub">《Axis &amp; Allies》（2004）网页试玩与游戏资料馆</p>
   </header>
   <nav aria-label="站点">
+    <a class="card" href="skirmish/index.html">
+      <h2>试玩圣洛遭遇战</h2>
+      <p>指挥美军步兵团，在圣洛地图上与德军争夺据点。单人对电脑。</p>
+    </a>
     <a class="card" href="campaign-museum/index.html">
       <h2>战役博物馆</h2>
       <p>盟军与轴心两大战役：逐关的任务简报、目标、地图、出场部队与过场影片。</p>
     </a>
     <a class="card" href="unit-codex/index.html">
       <h2>单位图鉴</h2>
-      <p>五大国的单位、建筑与将军：属性、造价、技能、科技需求与外观。</p>
+      <p>查阅五国的小队编制、招募价格和成员，比较单位、建筑与将军。</p>
     </a>
   </nav>
   <footer>
