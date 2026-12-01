@@ -275,6 +275,18 @@ try {
 
   const from = await point(66, 443);
   const to = await point(259, 621);
+  await evaluate(`(() => {
+    window.__dragEvents = [];
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel",
+      "gotpointercapture", "lostpointercapture"]) {
+      document.addEventListener(type, (event) => {
+        if (window.__dragEvents.length >= 20) return;
+        window.__dragEvents.push([event.type, event.target.id, event.clientX,
+          event.clientY, event.button, event.buttons, event.isPrimary]);
+      }, { capture: true });
+    }
+  })()`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...from });
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...from, button: "left", clickCount: 1 });
   for (const part of [0.4, 0.7, 1]) {
     const x = from.x + (to.x - from.x) * part;
@@ -282,7 +294,12 @@ try {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, buttons: 1 });
   }
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...to, button: "left", clickCount: 1 });
-  assert.equal((await state()).selected, 3);
+  try {
+    await until(async () => (await state()).selected === 3, "three squads after drag selection");
+  } catch (error) {
+    console.error("Drag events:", JSON.stringify(await evaluate("window.__dragEvents")));
+    throw error;
+  }
   await evaluate('document.addEventListener("contextmenu", (e) => window.__menuSuppressed = e.defaultPrevented)');
   await click(await point(380, 470), "right");
   assert.match((await state()).feedback, /障碍边缘/);
